@@ -1,0 +1,1202 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkedIn Mass Profile Scraper</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --black: #0a0a0a;
+      --white: #f0f0f0;
+      --silver: #a8a8b3;
+      --card: #0f0f0f;
+      --card-border: #1e1e1e;
+      --input-border: #2a2a2a;
+      --ok: #4ade80;
+      --err: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background: var(--black);
+    }
+
+    body {
+      font-family: "Rajdhani", sans-serif;
+      color: var(--white);
+      cursor: crosshair;
+      animation: background-fade-in 0.6s ease forwards;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(168, 168, 179, 0.015) 0px,
+        rgba(168, 168, 179, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    ::selection {
+      background: var(--silver);
+      color: var(--black);
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--silver) var(--card-border);
+    }
+
+    *::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: var(--card-border);
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: var(--silver);
+    }
+
+    .ambient-particles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      background: var(--silver);
+      opacity: 0.06;
+      animation: particle-float 12s ease-in-out infinite alternate;
+    }
+
+    .particle:nth-child(1) { width: 2px; height: 2px; left: 14%; top: 12%; animation-duration: 9s; animation-delay: 0.2s; opacity: 0.05; }
+    .particle:nth-child(2) { width: 3px; height: 3px; left: 28%; top: 70%; animation-duration: 18s; animation-delay: 1.4s; opacity: 0.07; }
+    .particle:nth-child(3) { width: 4px; height: 4px; left: 44%; top: 30%; animation-duration: 11s; animation-delay: 0.8s; opacity: 0.04; }
+    .particle:nth-child(4) { width: 2px; height: 2px; left: 61%; top: 79%; animation-duration: 16s; animation-delay: 2.1s; opacity: 0.08; }
+    .particle:nth-child(5) { width: 3px; height: 3px; left: 76%; top: 24%; animation-duration: 13s; animation-delay: 0.6s; opacity: 0.05; }
+    .particle:nth-child(6) { width: 4px; height: 4px; left: 89%; top: 54%; animation-duration: 20s; animation-delay: 1.8s; opacity: 0.06; }
+    .particle:nth-child(7) { width: 2px; height: 2px; left: 7%; top: 48%; animation-duration: 15s; animation-delay: 3.1s; opacity: 0.05; }
+    .particle:nth-child(8) { width: 3px; height: 3px; left: 52%; top: 10%; animation-duration: 8s; animation-delay: 2.6s; opacity: 0.07; }
+
+    .app-shell {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      min-height: 100vh;
+      background: var(--black);
+    }
+
+    .sidebar {
+      width: 60px;
+      min-width: 60px;
+      border-right: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 24px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: rgba(10, 10, 10, 0.9);
+      backdrop-filter: blur(2px);
+    }
+
+    .sidebar-icons {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      margin-top: 8px;
+      margin-bottom: 22px;
+    }
+
+    .icon-mark {
+      width: 10px;
+      height: 10px;
+      border: 1px solid var(--silver);
+      opacity: 0.7;
+    }
+
+    .icon-mark.round {
+      border-radius: 50%;
+    }
+
+    .sidebar-progress {
+      position: relative;
+      width: 1px;
+      flex: 1;
+      background: rgba(168, 168, 179, 0.24);
+      overflow: hidden;
+    }
+
+    .sidebar-progress-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 0%;
+      background: var(--silver);
+      box-shadow: 0 0 14px rgba(168, 168, 179, 0.55);
+      transition: height 0.55s ease;
+      animation: sidebar-line-fill 1.5s ease forwards;
+    }
+
+    .content {
+      width: 100%;
+      min-width: 0;
+      position: relative;
+      padding: 28px 18px 40px;
+    }
+
+    .header {
+      max-width: 860px;
+      margin: 0 auto 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      padding: 20px 24px;
+      background: var(--card);
+      animation: header-in 0.7s ease 0.2s both;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::before {
+      content: "";
+      position: absolute;
+      top: -40%;
+      left: -20%;
+      width: 40%;
+      height: 1px;
+      transform: rotate(-24deg);
+      background: linear-gradient(to right, rgba(168, 168, 179, 0), rgba(168, 168, 179, 0.3), rgba(168, 168, 179, 0));
+      pointer-events: none;
+    }
+
+    .title {
+      font-family: "Rajdhani", sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.3em;
+      font-size: clamp(19px, 2.5vw, 28px);
+      line-height: 1.1;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--silver);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--silver);
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      padding: 8px 12px;
+      margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--silver);
+      animation: pulse-dot 1.9s ease-in-out infinite;
+    }
+
+    .content-main {
+      max-width: 860px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .cinematic-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      padding: 32px;
+      position: relative;
+      overflow: hidden;
+      transform: translateY(20px);
+      opacity: 0;
+      animation: card-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s) forwards;
+      transition: transform 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), box-shadow 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), border-color 0.3s;
+    }
+
+    .cinematic-card::before {
+      content: "";
+      position: absolute;
+      top: -12px;
+      left: -22px;
+      width: 140px;
+      height: 1px;
+      transform: rotate(-28deg);
+      opacity: 0.3;
+      background: linear-gradient(to right, rgba(168, 168, 179, 0), rgba(168, 168, 179, 0.6), rgba(168, 168, 179, 0));
+      pointer-events: none;
+    }
+
+    .cinematic-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 40px rgba(168, 168, 179, 0.15);
+      border-color: rgba(168, 168, 179, 0.45);
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-number {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--silver);
+      border: 1px solid var(--silver);
+      padding: 2px 6px;
+      line-height: 1;
+    }
+
+    .card-title {
+      font-family: "Rajdhani", sans-serif;
+      font-size: 17px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--white);
+    }
+
+    .card-hint {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--silver);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .field-label {
+      display: block;
+      font-family: "Rajdhani", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--silver);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .input-shell {
+      position: relative;
+      overflow: hidden;
+      animation: input-reveal 0.65s ease var(--input-delay, 0s) both;
+    }
+
+    .input-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent 0%, rgba(168, 168, 179, 0.22) 50%, transparent 100%);
+      transform: translateX(-110%);
+      animation: shimmer-sweep 1s ease var(--input-delay, 0s) 1 forwards;
+    }
+
+    .input-underline {
+      position: relative;
+    }
+
+    .input-underline::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: var(--silver);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    .input-underline:focus-within::after {
+      transform: scaleX(1);
+    }
+
+    input,
+    textarea,
+    select,
+    button {
+      cursor: default;
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      background: #0d0d0d;
+      border: 1px solid var(--input-border);
+      border-radius: 0;
+      color: var(--white);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: rgba(168, 168, 179, 0.6);
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--silver);
+      background: #111111;
+      box-shadow: 0 0 0 1px rgba(168, 168, 179, 0.24);
+    }
+
+    .field-complete-flash {
+      animation: field-flash 0.42s ease;
+    }
+
+    .url-counter {
+      margin-top: 10px;
+      font-size: 11px;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--silver);
+      letter-spacing: 0.02em;
+      min-height: 15px;
+    }
+
+    #scrapeBtn {
+      margin-top: 16px;
+      width: 100%;
+      min-height: 46px;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      background: var(--white);
+      color: var(--black);
+      font-family: "Rajdhani", sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      font-size: 14px;
+      font-weight: 700;
+      transition: background 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), color 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), border-color 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), box-shadow 0.3s cubic-bezier(0.2, 0.75, 0.15, 1);
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    #scrapeBtn:hover:not(:disabled) {
+      border-color: var(--silver);
+      background: transparent;
+      color: var(--white);
+      box-shadow: 0 8px 40px rgba(168, 168, 179, 0.15);
+    }
+
+    #scrapeBtn.is-loading {
+      border-color: var(--silver);
+      background: transparent;
+      color: var(--white);
+    }
+
+    #scrapeBtn.flash-success {
+      border-color: var(--ok);
+      box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.45), 0 0 32px rgba(74, 222, 128, 0.22);
+    }
+
+    #scrapeBtn.flash-error {
+      border-color: var(--err);
+      box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.45), 0 0 32px rgba(248, 113, 113, 0.22);
+    }
+
+    #btnText::after {
+      content: "";
+    }
+
+    #scrapeBtn.is-loading #btnText::after {
+      content: ".";
+      animation: loading-dots 1s steps(4, end) infinite;
+    }
+
+    .spinner {
+      display: none !important;
+    }
+
+    #statusPanel {
+      display: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      line-height: 1.8;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .log-line {
+      display: flex;
+      gap: 10px;
+      color: var(--silver);
+    }
+
+    .log-line .msg {
+      color: var(--white);
+    }
+
+    .log-line.err .msg {
+      color: #f8b4b4;
+    }
+
+    .log-line.warn .msg {
+      color: #f1d3a4;
+    }
+
+    .log-line.ok .msg {
+      color: #a5eac2;
+    }
+
+    #statsBar {
+      display: none;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: #0d0d0d;
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      padding: 14px 16px;
+      transform: translateY(20px);
+      opacity: 0;
+      animation: card-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s forwards;
+      transition: transform 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), box-shadow 0.3s cubic-bezier(0.2, 0.75, 0.15, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 40px rgba(168, 168, 179, 0.15);
+    }
+
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      top: -20px;
+      left: -30px;
+      width: 120px;
+      height: 1px;
+      transform: rotate(-22deg);
+      opacity: 0.3;
+      background: linear-gradient(to right, rgba(168, 168, 179, 0), rgba(168, 168, 179, 0.6), rgba(168, 168, 179, 0));
+    }
+
+    .stat-label {
+      font-family: "Rajdhani", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--silver);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 24px;
+      color: var(--white);
+    }
+
+    #profileBuilder {
+      display: none;
+    }
+
+    .builder-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .select-shell {
+      margin-left: auto;
+      position: relative;
+      min-width: 320px;
+    }
+
+    .select-shell::after {
+      content: "";
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      border-right: 1px solid var(--silver);
+      border-bottom: 1px solid var(--silver);
+      transform: translateY(-65%) rotate(45deg);
+      pointer-events: none;
+    }
+
+    .builder-select {
+      appearance: none;
+      padding-right: 34px;
+      transition: max-height 0.28s ease, border-color 0.3s, box-shadow 0.3s;
+      max-height: 44px;
+    }
+
+    .builder-select:focus {
+      max-height: 200px;
+    }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .profile-field {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .profile-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .profile-input {
+      min-height: 44px;
+    }
+
+    textarea.profile-input {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .skills-preview {
+      min-height: 44px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border: 1px solid var(--input-border);
+      background: #0d0d0d;
+    }
+
+    .skill-chip {
+      border: 1px solid rgba(168, 168, 179, 0.5);
+      color: var(--white);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 2px;
+    }
+
+    .data-summary {
+      border: 1px solid var(--input-border);
+      background: #0d0d0d;
+      color: var(--white);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      line-height: 1.65;
+      padding: 12px;
+    }
+
+    #resultsSection {
+      display: none;
+    }
+
+    .results-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .results-toolbar h3 {
+      font-family: "Rajdhani", sans-serif;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--silver);
+    }
+
+    .count-badge {
+      border: 1px solid var(--silver);
+      color: var(--white);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      line-height: 1;
+    }
+
+    .toolbar-right {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-sm {
+      border: 1px solid var(--input-border);
+      background: transparent;
+      color: var(--silver);
+      font-family: "Rajdhani", sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-size: 11px;
+      padding: 7px 12px;
+      border-radius: 2px;
+      transition: border-color 0.3s, color 0.3s, box-shadow 0.3s;
+    }
+
+    .btn-sm:hover {
+      border-color: var(--silver);
+      color: var(--white);
+      box-shadow: 0 8px 30px rgba(168, 168, 179, 0.12);
+    }
+
+    #profilesGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+    }
+
+    .profile-card {
+      background: #0f0f0f;
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+      transform: translateY(20px);
+      opacity: 0;
+      animation: card-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+      transition: transform 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), box-shadow 0.3s cubic-bezier(0.2, 0.75, 0.15, 1), border-color 0.3s;
+    }
+
+    .profile-card::before {
+      content: "";
+      position: absolute;
+      top: -18px;
+      left: -30px;
+      width: 140px;
+      height: 1px;
+      transform: rotate(-24deg);
+      background: linear-gradient(to right, rgba(168, 168, 179, 0), rgba(168, 168, 179, 0.6), rgba(168, 168, 179, 0));
+      opacity: 0.3;
+    }
+
+    .profile-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(168, 168, 179, 0.45);
+      box-shadow: 0 8px 40px rgba(168, 168, 179, 0.15);
+    }
+
+    .card-top {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--input-border);
+      border-radius: 2px;
+      color: var(--white);
+      background: #0d0d0d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .card-name {
+      font-size: 16px;
+      color: var(--white);
+      letter-spacing: 0.03em;
+    }
+
+    .card-headline {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--silver);
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+
+    .card-meta {
+      display: grid;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--white);
+      line-height: 1.4;
+    }
+
+    .meta-icon {
+      color: var(--silver);
+      min-width: 64px;
+    }
+
+    .card-divider {
+      height: 1px;
+      background: var(--card-border);
+      margin: 12px 0;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .scraped-badge,
+    .view-link {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--silver);
+      text-decoration: none;
+    }
+
+    .view-link:hover {
+      color: var(--white);
+    }
+
+    .empty-state {
+      border: 1px dashed var(--input-border);
+      border-radius: 2px;
+      text-align: center;
+      padding: 26px 14px;
+      color: var(--silver);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      grid-column: 1 / -1;
+    }
+
+    #jsonModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(10, 10, 10, 0.84);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #jsonModal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: min(860px, 100%);
+      max-height: 84vh;
+      border: 1px solid rgba(168, 168, 179, 0.45);
+      border-radius: 2px;
+      background: #0f0f0f;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modal-in 0.25s ease both;
+    }
+
+    .modal-header {
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+    }
+
+    .modal-header h4 {
+      font-family: "Rajdhani", sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--silver);
+    }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      color: var(--silver);
+      font-size: 18px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    .modal-close:hover {
+      color: var(--white);
+    }
+
+    #jsonContent {
+      padding: 14px;
+      overflow: auto;
+      white-space: pre-wrap;
+      color: var(--white);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      background: #0d0d0d;
+    }
+
+    @keyframes background-fade-in {
+      from { background: #000000; }
+      to { background: var(--black); }
+    }
+
+    @keyframes header-in {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes card-in {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes input-reveal {
+      from { opacity: 0; clip-path: inset(0 100% 0 0); }
+      to { opacity: 1; clip-path: inset(0 0 0 0); }
+    }
+
+    @keyframes shimmer-sweep {
+      to { transform: translateX(120%); }
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 0.95; box-shadow: 0 0 0 0 rgba(168, 168, 179, 0.4); }
+      50% { opacity: 0.35; box-shadow: 0 0 0 6px rgba(168, 168, 179, 0); }
+    }
+
+    @keyframes loading-dots {
+      0% { content: "."; }
+      33% { content: ".."; }
+      66% { content: "..."; }
+      100% { content: "."; }
+    }
+
+    @keyframes particle-float {
+      from { transform: translateY(-30px); }
+      to { transform: translateY(30px); }
+    }
+
+    @keyframes sidebar-line-fill {
+      from { height: 0%; }
+      to { height: 35%; }
+    }
+
+    @keyframes field-flash {
+      0% { border-color: var(--silver); box-shadow: 0 0 0 0 rgba(168, 168, 179, 0.42); }
+      100% { border-color: var(--input-border); box-shadow: 0 0 0 0 rgba(168, 168, 179, 0); }
+    }
+
+    @keyframes modal-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      .header,
+      .content-main {
+        max-width: 100%;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .sidebar {
+        width: 48px;
+        min-width: 48px;
+      }
+
+      .content {
+        padding: 14px 10px 20px;
+      }
+
+      .header {
+        padding: 16px 12px;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .title {
+        font-size: 18px;
+        letter-spacing: 0.2em;
+      }
+
+      .cinematic-card {
+        padding: 16px;
+      }
+
+      #statsBar {
+        grid-template-columns: 1fr;
+      }
+
+      .builder-top {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .select-shell {
+        margin-left: 0;
+        min-width: 100%;
+      }
+
+      .profile-grid {
+        grid-template-columns: 1fr;
+      }
+
+      #profilesGrid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-particles" aria-hidden="true">
+    <span class="particle"></span>
+    <span class="particle"></span>
+    <span class="particle"></span>
+    <span class="particle"></span>
+    <span class="particle"></span>
+    <span class="particle"></span>
+    <span class="particle"></span>
+    <span class="particle"></span>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-hidden="true">
+      <div class="sidebar-icons">
+        <span class="icon-mark"></span>
+        <span class="icon-mark round"></span>
+        <span class="icon-mark"></span>
+        <span class="icon-mark round"></span>
+      </div>
+      <div class="sidebar-progress">
+        <span id="sidebarProgressFill" class="sidebar-progress-fill"></span>
+      </div>
+    </aside>
+
+    <div class="content">
+      <header class="header">
+        <div>
+          <h1 class="title">LinkedIn Profile Scraper</h1>
+          <p class="subtitle">APIFY · MONGODB · FLASK</p>
+        </div>
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          <span id="serverStatus">Connecting...</span>
+        </div>
+      </header>
+
+      <main class="content-main">
+        <section class="cinematic-card" style="--delay:0.35s;">
+          <div class="card-title-row">
+            <div class="card-title-wrap">
+              <span class="section-number">01</span>
+              <h2 class="card-title">LinkedIn Profile URL</h2>
+            </div>
+            <span class="card-hint">Single URL per run</span>
+          </div>
+
+          <label class="field-label" for="urlInput">Profile URL</label>
+          <div class="input-shell input-underline" style="--input-delay:0.55s;">
+            <input id="urlInput" type="text" placeholder="https://www.linkedin.com/in/satyanadella" />
+          </div>
+          <div class="url-counter" id="urlCounter">No URL entered</div>
+          <button id="scrapeBtn" onclick="startScraping()">
+            <span id="btnText">Scrape Profiles</span>
+            <div class="spinner" id="spinner"></div>
+          </button>
+        </section>
+
+        <section id="statusPanel" class="cinematic-card" style="--delay:0.5s;"></section>
+
+        <div id="statsBar">
+          <div class="stat-card">
+            <div class="stat-label">Profiles Scraped</div>
+            <div class="stat-value" id="statScraped">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Saved to DB</div>
+            <div class="stat-value" id="statSaved">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total in Database</div>
+            <div class="stat-value" id="statTotal">0</div>
+          </div>
+        </div>
+
+        <section id="profileBuilder" class="cinematic-card" style="--delay:0.65s;">
+          <div class="card-title-row">
+            <div class="card-title-wrap">
+              <span class="section-number">02</span>
+              <h2 class="card-title">User Profile Auto-Fill</h2>
+            </div>
+          </div>
+
+          <div class="builder-top">
+            <span class="field-label" style="margin-bottom:0;">Profile Selector</span>
+            <div class="select-shell input-underline">
+              <select id="profileSelect" class="builder-select" onchange="onProfileSelectChange()"></select>
+            </div>
+          </div>
+
+          <div class="profile-grid">
+            <label class="profile-field">
+              <span class="field-label">Full Name</span>
+              <div class="input-shell input-underline"><input id="pfName" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Headline</span>
+              <div class="input-shell input-underline"><input id="pfHeadline" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Company</span>
+              <div class="input-shell input-underline"><input id="pfCompany" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Location</span>
+              <div class="input-shell input-underline"><input id="pfLocation" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Email</span>
+              <div class="input-shell input-underline"><input id="pfEmail" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">LinkedIn URL</span>
+              <div class="input-shell input-underline"><input id="pfLinkedin" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Followers</span>
+              <div class="input-shell input-underline"><input id="pfFollowers" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Connections</span>
+              <div class="input-shell input-underline"><input id="pfConnections" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field">
+              <span class="field-label">Public Identifier</span>
+              <div class="input-shell input-underline"><input id="pfPublicId" class="profile-input" type="text" /></div>
+            </label>
+            <label class="profile-field full">
+              <span class="field-label">About</span>
+              <div class="input-shell input-underline"><textarea id="pfAbout" class="profile-input"></textarea></div>
+            </label>
+            <label class="profile-field full">
+              <span class="field-label">Skills (comma separated)</span>
+              <div class="input-shell input-underline"><textarea id="pfSkills" class="profile-input"></textarea></div>
+            </label>
+            <label class="profile-field full">
+              <span class="field-label">Top Experience</span>
+              <div class="input-shell input-underline"><textarea id="pfExperience" class="profile-input"></textarea></div>
+            </label>
+            <label class="profile-field full">
+              <span class="field-label">Top Education</span>
+              <div class="input-shell input-underline"><textarea id="pfEducation" class="profile-input"></textarea></div>
+            </label>
+            <div class="profile-field full">
+              <span class="field-label">Detected Skills</span>
+              <div id="skillsPreview" class="skills-preview"></div>
+            </div>
+            <div class="profile-field full">
+              <span class="field-label">Detected Data Summary</span>
+              <div id="profileDataSummary" class="data-summary"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="resultsSection" class="cinematic-card" style="--delay:0.8s;">
+          <div class="results-toolbar">
+            <h3>Results</h3>
+            <span class="count-badge" id="resultsCount">0</span>
+            <div class="toolbar-right">
+              <button class="btn-sm" onclick="loadAllProfiles()">Reload</button>
+              <button class="btn-sm" onclick="showAllJson()">{ } JSON</button>
+              <button class="btn-sm" onclick="exportCSV()">CSV</button>
+            </div>
+          </div>
+          <div id="profilesGrid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="jsonModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h4>Profile Detail Dialog</h4>
+        <button class="modal-close" onclick="closeJson()">x</button>
+      </div>
+      <pre id="jsonContent"></pre>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
